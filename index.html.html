@@ -1,0 +1,2287 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Instruction Pipelining: Performance Analysis — Virtual Lab</title>
+  <style>
+    :root {
+      --bg: #f4f6fa;
+      --surface: #ffffff;
+      --surface-alt: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --text-light: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --primary-soft: #eff6ff;
+      --danger: #dc2626;
+      --danger-soft: #fef2f2;
+      --success: #16a34a;
+      --success-soft: #f0fdf4;
+      --warning: #d97706;
+      --warning-soft: #fffbeb;
+
+      --if-color: #2563eb;
+      --if-bg: #dbeafe;
+      --id-color: #7c3aed;
+      --id-bg: #ede9fe;
+      --ex-color: #d97706;
+      --ex-bg: #fef3c7;
+      --mem-color: #059669;
+      --mem-bg: #d1fae5;
+      --wb-color: #e11d48;
+      --wb-bg: #ffe4e6;
+
+      --radius: 10px;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.08);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, Courier, monospace;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.55;
+      min-height: 100vh;
+    }
+
+    /* Header & Navigation */
+    .lab-header {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #ffffff;
+      padding: 16px 24px 0;
+      position: sticky;
+      top: 0;
+      z-index: 100;
+      box-shadow: var(--shadow-md);
+    }
+
+    .header-top {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding-bottom: 14px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .brand-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 800;
+      font-size: 16px;
+      letter-spacing: -0.5px;
+      flex-shrink: 0;
+    }
+
+    .brand-title h1 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    .brand-title p {
+      font-size: 0.8rem;
+      color: #94a3b8;
+    }
+
+    .nav-tabs {
+      max-width: 1400px;
+      margin: 0 auto;
+      display: flex;
+      gap: 4px;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    .nav-tabs::-webkit-scrollbar {
+      display: none;
+    }
+
+    .tab-btn {
+      background: transparent;
+      color: #cbd5e1;
+      border: none;
+      padding: 10px 18px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      border-bottom: 3px solid transparent;
+      border-radius: 6px 6px 0 0;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+      font-family: var(--font-sans);
+    }
+
+    .tab-btn:hover {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.08);
+    }
+
+    .tab-btn.active {
+      color: #ffffff;
+      background: rgba(255, 255, 255, 0.12);
+      border-bottom-color: #60a5fa;
+    }
+
+    /* Main Container */
+    .main-container {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 20px 24px 48px;
+    }
+
+    .tab-panel {
+      display: none;
+    }
+
+    .tab-panel.active {
+      display: block;
+      animation: fadeIn 0.2s ease;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Cards & Typography */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      box-shadow: var(--shadow-sm);
+      margin-bottom: 20px;
+    }
+
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .card-title {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+    }
+
+    .badge-blue { background: var(--primary-soft); color: var(--primary); }
+    .badge-green { background: var(--success-soft); color: var(--success); }
+    .badge-amber { background: var(--warning-soft); color: var(--warning); }
+    .badge-red { background: var(--danger-soft); color: var(--danger); }
+    .badge-slate { background: #e2e8f0; color: #334155; }
+
+    /* Theory & Procedure Styling */
+    .prose h2 {
+      font-size: 1.35rem;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .prose h3 {
+      font-size: 1.08rem;
+      margin: 18px 0 8px;
+      color: #1e293b;
+    }
+
+    .prose p {
+      color: var(--text-muted);
+      margin-bottom: 12px;
+      font-size: 0.95rem;
+    }
+
+    .prose ul, .prose ol {
+      margin: 8px 0 14px 22px;
+      color: var(--text-muted);
+      font-size: 0.95rem;
+    }
+
+    .prose li {
+      margin-bottom: 6px;
+    }
+
+    .stage-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+      margin: 14px 0 18px;
+    }
+
+    .stage-info-card {
+      border-radius: 8px;
+      padding: 14px;
+      border: 1px solid var(--border);
+      background: var(--surface-alt);
+      border-top-width: 4px;
+    }
+
+    .stage-info-card h4 {
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .stage-info-card p {
+      font-size: 0.85rem;
+      margin-bottom: 0;
+    }
+
+    .formula-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 14px;
+      margin-top: 12px;
+    }
+
+    .formula-box {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 14px 16px;
+    }
+
+    .formula-label {
+      font-size: 0.8rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-light);
+      margin-bottom: 6px;
+    }
+
+    .formula-math {
+      font-family: var(--font-mono);
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--text);
+      background: #ffffff;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      margin-bottom: 6px;
+      overflow-x: auto;
+    }
+
+    .formula-note {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    .callout {
+      background: var(--primary-soft);
+      border: 1px solid #bfdbfe;
+      border-radius: 8px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 0.92rem;
+      color: #1e3a8a;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 7px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid var(--border-strong);
+      background: #ffffff;
+      color: var(--text);
+      transition: all 0.15s ease;
+      font-family: var(--font-sans);
+    }
+
+    .btn:hover:not(:disabled) {
+      background: #f1f5f9;
+      border-color: #94a3b8;
+    }
+
+    .btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #ffffff;
+      border-color: var(--primary);
+    }
+
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+      border-color: var(--primary-hover);
+    }
+
+    .btn-success {
+      background: var(--success);
+      color: #ffffff;
+      border-color: var(--success);
+    }
+
+    .btn-success:hover:not(:disabled) {
+      background: #15803d;
+    }
+
+    .btn-sm {
+      padding: 5px 10px;
+      font-size: 0.8rem;
+    }
+
+    .btn-preset {
+      background: var(--surface-alt);
+      font-size: 0.8rem;
+      padding: 6px 11px;
+    }
+
+    .btn-preset.active-preset {
+      background: var(--primary-soft);
+      border-color: var(--primary);
+      color: var(--primary);
+    }
+
+    /* Simulation Layout */
+    .sim-top-grid {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+
+    @media (max-width: 1024px) {
+      .sim-top-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    /* Control Panel */
+    .preset-group {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .control-row {
+      margin-bottom: 12px;
+    }
+
+    .control-label-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 4px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--text);
+    }
+
+    .control-inputs {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .control-inputs input[type="range"] {
+      flex: 1;
+      accent-color: var(--primary);
+      cursor: pointer;
+    }
+
+    .control-inputs input[type="number"] {
+      width: 68px;
+      padding: 4px 6px;
+      border: 1px solid var(--border-strong);
+      border-radius: 6px;
+      font-family: var(--font-mono);
+      font-size: 0.84rem;
+      text-align: right;
+    }
+
+    .stage-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+    }
+
+    /* Execution Controls & Pipeline Stage View */
+    .exec-toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: var(--surface-alt);
+      padding: 12px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      margin-bottom: 16px;
+    }
+
+    .exec-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .cycle-status {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+    }
+
+    /* 5-Stage Pipeline + Latches Diagram */
+    .pipeline-hardware {
+      display: flex;
+      align-items: stretch;
+      gap: 6px;
+      overflow-x: auto;
+      padding: 8px 2px 12px;
+      margin-bottom: 14px;
+    }
+
+    .hw-stage {
+      flex: 1 1 96px;
+      min-width: 94px;
+      background: var(--surface-alt);
+      border: 2px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+
+    .hw-stage.bottleneck {
+      border-color: var(--danger);
+      background: #fff5f5;
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.12);
+    }
+
+    .hw-stage-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+    }
+
+    .hw-stage-name {
+      font-weight: 800;
+      font-size: 0.88rem;
+      padding: 2px 8px;
+      border-radius: 5px;
+    }
+
+    .hw-stage-delay {
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .hw-stage-body {
+      min-height: 54px;
+      background: #ffffff;
+      border: 1px dashed var(--border-strong);
+      border-radius: 6px;
+      padding: 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
+
+    .hw-stage-body.occupied {
+      border-style: solid;
+      border-color: #94a3b8;
+    }
+
+    .instr-pill {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 0.85rem;
+      color: var(--text);
+    }
+
+    .instr-asm {
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      color: var(--text-light);
+      margin-top: 2px;
+    }
+
+    .idle-text {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      font-style: italic;
+    }
+
+    .bottleneck-tag {
+      margin-top: 6px;
+      font-size: 0.68rem;
+      font-weight: 800;
+      color: var(--danger);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      text-align: center;
+    }
+
+    .hw-latch {
+      flex: 0 0 46px;
+      background: #1e293b;
+      color: #f8fafc;
+      border-radius: 7px;
+      padding: 6px 4px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      font-family: var(--font-mono);
+    }
+
+    .latch-title {
+      font-size: 0.68rem;
+      color: #94a3b8;
+      font-weight: 700;
+      margin-bottom: 4px;
+    }
+
+    .latch-val {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: #38bdf8;
+    }
+
+    .latch-sub {
+      font-size: 0.64rem;
+      color: #cbd5e1;
+      margin-top: 3px;
+    }
+
+    /* Narration Box */
+    .narration-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-left: 4px solid var(--primary);
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      color: var(--text);
+    }
+
+    .narration-box strong {
+      color: var(--primary);
+    }
+
+    /* Space-Time Diagram */
+    .spacetime-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #ffffff;
+    }
+
+    .spacetime-table {
+      border-collapse: collapse;
+      width: 100%;
+      font-family: var(--font-mono);
+      font-size: 0.78rem;
+    }
+
+    .spacetime-table th, .spacetime-table td {
+      border: 1px solid var(--border);
+      text-align: center;
+      padding: 6px 4px;
+      min-width: 44px;
+    }
+
+    .spacetime-table th {
+      background: var(--surface-alt);
+      color: var(--text-muted);
+      font-weight: 700;
+      position: sticky;
+      top: 0;
+    }
+
+    .spacetime-table th.sticky-col,
+    .spacetime-table td.sticky-col {
+      position: sticky;
+      left: 0;
+      background: var(--surface-alt);
+      z-index: 2;
+      min-width: 120px;
+      text-align: left;
+      padding: 6px 10px;
+      font-weight: 700;
+      border-right: 2px solid var(--border-strong);
+    }
+
+    .spacetime-table th.current-col {
+      background: #dbeafe;
+      color: #1e40af;
+      border-bottom: 2px solid var(--primary);
+    }
+
+    .st-cell {
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+      user-select: none;
+    }
+
+    .st-cell.future {
+      opacity: 0.25;
+    }
+
+    .st-cell.current {
+      outline: 2px solid #0f172a;
+      outline-offset: -2px;
+      box-shadow: inset 0 0 0 1px #ffffff;
+    }
+
+    .st-IF { background: var(--if-bg); color: var(--if-color); }
+    .st-ID { background: var(--id-bg); color: var(--id-color); }
+    .st-EX { background: var(--ex-bg); color: var(--ex-color); }
+    .st-MEM { background: var(--mem-bg); color: var(--mem-color); }
+    .st-WB { background: var(--wb-bg); color: var(--wb-color); }
+
+    /* Tooltip */
+    .st-tooltip {
+      position: fixed;
+      z-index: 999;
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 10px 12px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      pointer-events: none;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25);
+      display: none;
+      max-width: 260px;
+    }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 12px;
+    }
+
+    .metric-card {
+      background: var(--surface-alt);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+    }
+
+    .metric-name {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-light);
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--text);
+      margin: 4px 0;
+    }
+
+    .metric-sub {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      background: #ffffff;
+      padding: 5px 7px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      word-break: break-word;
+    }
+
+    /* Charts Grid */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(380px, 1fr));
+      gap: 20px;
+    }
+
+    @media (max-width: 500px) {
+      .charts-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .chart-box {
+      position: relative;
+      height: 280px;
+      width: 100%;
+    }
+
+    .chart-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+
+    .chart-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      margin-top: 8px;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-swatch {
+      width: 14px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* Quizzes */
+    .quiz-header-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .quiz-q {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 16px;
+      margin-bottom: 14px;
+      background: var(--surface-alt);
+    }
+
+    .quiz-q-title {
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 10px;
+      color: var(--text);
+    }
+
+    .quiz-options {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .quiz-option {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 9px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.12s ease;
+    }
+
+    .quiz-option:hover {
+      border-color: var(--primary);
+      background: var(--primary-soft);
+    }
+
+    .quiz-option.correct-opt {
+      border-color: var(--success);
+      background: var(--success-soft);
+      color: #14532d;
+      font-weight: 600;
+    }
+
+    .quiz-option.wrong-opt {
+      border-color: var(--danger);
+      background: var(--danger-soft);
+      color: #7f1d1d;
+    }
+
+    .quiz-explanation {
+      margin-top: 10px;
+      padding: 10px 12px;
+      border-radius: 6px;
+      font-size: 0.86rem;
+      display: none;
+    }
+
+    .quiz-explanation.show {
+      display: block;
+    }
+
+    .quiz-explanation.exp-correct {
+      background: var(--success-soft);
+      border: 1px solid #bbf7d0;
+      color: #14532d;
+    }
+
+    .quiz-explanation.exp-wrong {
+      background: var(--danger-soft);
+      border: 1px solid #fecaca;
+      color: #7f1d1d;
+    }
+  </style>
+</head>
+<body>
+  <header class="lab-header">
+    <div class="header-top">
+      <div class="brand">
+        <div class="brand-icon">5S</div>
+        <div class="brand-title">
+          <h1>Instruction Pipelining: Performance Analysis</h1>
+          <p>Virtual Lab · Patterson &amp; Hennessy Classic 5-Stage RISC Pipeline (IF, ID, EX, MEM, WB)</p>
+        </div>
+      </div>
+      <div class="badge badge-blue" style="background: rgba(59,130,246,0.2); color: #bfdbfe;">
+        Interactive Computer Architecture Lab
+      </div>
+    </div>
+    <nav class="nav-tabs" role="tablist" aria-label="Virtual Lab Sections">
+      <button class="tab-btn" data-tab="theory" role="tab" aria-selected="false">1. Theory</button>
+      <button class="tab-btn" data-tab="procedure" role="tab" aria-selected="false">2. Procedure</button>
+      <button class="tab-btn" data-tab="pretest" role="tab" aria-selected="false">3. Pre-Test</button>
+      <button class="tab-btn active" data-tab="simulation" role="tab" aria-selected="true">4. Simulation</button>
+      <button class="tab-btn" data-tab="posttest" role="tab" aria-selected="false">5. Post-Test</button>
+    </nav>
+  </header>
+
+  <main class="main-container">
+    <!-- TAB 1: THEORY -->
+    <section id="tab-theory" class="tab-panel prose">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">1. The Classic 5-Stage RISC Pipeline</h2>
+          <span class="badge badge-blue">Patterson &amp; Hennessy Model</span>
+        </div>
+        <p>
+          <strong>Instruction pipelining</strong> is an implementation technique where multiple instructions are overlapped in execution, much like an assembly line. Instead of waiting for one instruction to finish all its work before starting the next, the processor divides instruction execution into <strong>k = 5</strong> sequential stages. Every clock cycle, a new instruction enters the pipeline while previously fetched instructions advance one stage forward.
+        </p>
+
+        <div class="stage-grid">
+          <div class="stage-info-card" style="border-top-color: var(--if-color);">
+            <h4><span>IF — Instruction Fetch</span><span class="badge badge-blue">Stage 1</span></h4>
+            <p>Reads the 32-bit instruction from Instruction Memory using the Program Counter (PC) and increments PC by 4.</p>
+          </div>
+          <div class="stage-info-card" style="border-top-color: var(--id-color);">
+            <h4><span>ID — Instruction Decode</span><span class="badge" style="background:var(--id-bg);color:var(--id-color);">Stage 2</span></h4>
+            <p>Decodes the opcode, generates control signals, sign-extends immediates, and reads source operands from the Register File.</p>
+          </div>
+          <div class="stage-info-card" style="border-top-color: var(--ex-color);">
+            <h4><span>EX — Execute</span><span class="badge badge-amber">Stage 3</span></h4>
+            <p>Performs ALU arithmetic/logic operations, computes memory addresses (base + offset), or evaluates branch targets.</p>
+          </div>
+          <div class="stage-info-card" style="border-top-color: var(--mem-color);">
+            <h4><span>MEM — Memory Access</span><span class="badge badge-green">Stage 4</span></h4>
+            <p>Reads from or writes to Data Memory for load/store instructions (<code>LW</code>, <code>SW</code>); ALU instructions pass through.</p>
+          </div>
+          <div class="stage-info-card" style="border-top-color: var(--wb-color);">
+            <h4><span>WB — Write Back</span><span class="badge badge-red">Stage 5</span></h4>
+            <p>Writes the final ALU result or loaded memory word back into the destination register in the Register File.</p>
+          </div>
+        </div>
+
+        <h3>Inter-Stage Pipeline Latches (Registers)</h3>
+        <p>
+          Because five different instructions occupy the five stages simultaneously, combinational logic in one stage must be isolated from neighboring stages. Four clocked <strong>pipeline registers (latches)</strong>—<code>IF/ID</code>, <code>ID/EX</code>, <code>EX/MEM</code>, and <code>MEM/WB</code>—sit between adjacent stages. On each rising clock edge, every latch captures the outputs of the preceding stage and holds them steady for the next stage.
+        </p>
+        <p>
+          Capturing and propagating data through a pipeline register introduces a small hardware delay called <strong>latch overhead (t<sub>latch</sub>)</strong> (setup + clock-to-Q delay). While <em>t<sub>latch</sub></em> is zero in an idealized textbook model, real silicon always pays this cost on every cycle.
+        </p>
+
+        <h3>Why the Slowest Stage Dictates the Clock Period</h3>
+        <p>
+          A synchronous pipeline shares a single global clock. Every stage must finish its work within one clock cycle before the latches capture results at the clock edge. Therefore, the <strong>clock period (T<sub>clk</sub>)</strong> cannot be faster than the slowest (bottleneck) stage plus the latch overhead:
+        </p>
+        <div class="callout">
+          <strong>Bottleneck Rule:</strong> Even if 4 stages take only 2 ns, a single 8 ns stage forces <em>every</em> stage to wait 8 ns (+ <em>t<sub>latch</sub></em>) per clock cycle. Balancing stage delays is essential to maximizing pipeline speedup.
+        </div>
+
+        <h3>Pipeline Fill &amp; Drain Overhead</h3>
+        <p>
+          The first instruction takes <strong>k = 5</strong> cycles to travel from <code>IF</code> to <code>WB</code> (the <strong>fill</strong> phase). Once full (cycle 5 onward), one instruction completes every cycle (<strong>steady state</strong>). After the <em>n</em>-th instruction enters <code>IF</code>, it still needs <strong>k − 1 = 4</strong> more cycles to finish the remaining stages (the <strong>drain</strong> phase). Thus, executing <em>n</em> independent instructions requires <strong>n + k − 1 = n + 4</strong> clock cycles in total.
+        </p>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">2. Governing Performance Equations</h2>
+          <span class="badge badge-slate">k = 5 Stages</span>
+        </div>
+        <div class="formula-grid">
+          <div class="formula-box">
+            <div class="formula-label">Single-Instruction Sequential Time</div>
+            <div class="formula-math">T<sub>seq</sub> = t<sub>IF</sub> + t<sub>ID</sub> + t<sub>EX</sub> + t<sub>MEM</sub> + t<sub>WB</sub></div>
+            <div class="formula-note">Total combinational delay to execute one instruction without pipelining (no inter-stage latches needed).</div>
+          </div>
+          <div class="formula-box">
+            <div class="formula-label">Non-Pipelined Execution Time</div>
+            <div class="formula-math">T<sub>non_pipe</sub> = n × T<sub>seq</sub></div>
+            <div class="formula-note">Total time for <em>n</em> instructions executed one after another sequentially.</div>
+          </div>
+          <div class="formula-box">
+            <div class="formula-label">Pipeline Clock Period</div>
+            <div class="formula-math">T<sub>clk</sub> = max(t<sub>IF</sub>, t<sub>ID</sub>, t<sub>EX</sub>, t<sub>MEM</sub>, t<sub>WB</sub>) + t<sub>latch</sub></div>
+            <div class="formula-note">Determined by the slowest bottleneck stage plus inter-stage latch overhead.</div>
+          </div>
+          <div class="formula-box">
+            <div class="formula-label">Total Pipelined Execution Time</div>
+            <div class="formula-math">T<sub>pipe</sub> = (n + k − 1) × T<sub>clk</sub> = (n + 4) × T<sub>clk</sub></div>
+            <div class="formula-note">Includes <em>n</em> cycles plus <em>k − 1 = 4</em> fill/drain cycles.</div>
+          </div>
+          <div class="formula-box">
+            <div class="formula-label">Throughput</div>
+            <div class="formula-math">Throughput = n / T<sub>pipe</sub> &nbsp;(steady-state → 1 / T<sub>clk</sub>)</div>
+            <div class="formula-note">Instructions completed per nanosecond (equivalent to GIPS: 10<sup>9</sup> instructions/sec).</div>
+          </div>
+          <div class="formula-box">
+            <div class="formula-label">Speedup S(n) &amp; Efficiency η</div>
+            <div class="formula-math">S(n) = T<sub>non_pipe</sub> / T<sub>pipe</sub><br>η = (S(n) / k) × 100%</div>
+            <div class="formula-note">Theoretical ceiling as <em>n → ∞</em>: S<sub>max</sub> = T<sub>seq</sub> / T<sub>clk</sub> ≤ 5. Efficiency measures how close speedup is to the ideal 5× target.</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: PROCEDURE -->
+    <section id="tab-procedure" class="tab-panel prose">
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Lab Procedure: How to Conduct Experiments</h2>
+          <span class="badge badge-green">Step-by-Step Guide</span>
+        </div>
+        <ol>
+          <li>
+            <strong>Start with the Balanced Ideal Baseline:</strong> Open the <strong>Simulation</strong> tab and click the <strong>Balanced Ideal</strong> preset (<code>n = 8</code>, <code>t_latch = 0 ns</code>, all stages <code>4 ns</code>). Notice that all 5 stages have equal delay, so there is no single bottleneck.
+          </li>
+          <li>
+            <strong>Step Through Clock Cycles:</strong> Click <strong>Step Forward</strong> repeatedly (or press <strong>Play</strong>) to watch instructions <code>I1</code> through <code>I8</code> enter <code>IF</code>, pass through the dark <code>IF/ID</code>, <code>ID/EX</code>, <code>EX/MEM</code>, and <code>MEM/WB</code> latches, and exit <code>WB</code>. Read the live narration box at each cycle to distinguish the <em>Filling</em> (cycles 1–4), <em>Steady State</em> (cycles 5–8), and <em>Draining</em> (cycles 9–12) phases.
+          </li>
+          <li>
+            <strong>Inspect the Space-Time Diagram:</strong> Hover over any colored cell in the Space-Time Diagram to verify the exact instruction, stage, cycle number, and time window <code>[start – end] ns</code>. Notice the staircase diagonal formed by instructions overlapping in time.
+          </li>
+          <li>
+            <strong>Test Edge Cases:</strong>
+            <ul>
+              <li><em>Edge Case A (Single Instruction, n = 1):</em> Set <code>n = 1</code>. Observe that pipelining gives <strong>S(1) = 1.00×</strong> when balanced with <code>t_latch = 0</code>, and <strong>S(1) &lt; 1.00×</strong> (slowdown!) if <code>t_latch &gt; 0</code> or stages are unbalanced.</li>
+              <li><em>Edge Case B (Large n = 30):</em> Increase <code>n</code> to <code>30</code>. Watch Speedup <code>S(n)</code> and Efficiency <code>η</code> climb toward their theoretical ceilings.</li>
+              <li><em>Edge Case C (Unbalanced Bottleneck):</em> Click <strong>Unbalanced Bottleneck</strong> (<code>MEM = 8 ns</code>). Observe how the red <strong>BOTTLENECK</strong> highlight appears on <code>MEM</code>, raising <code>T_clk</code> to <code>8.5 ns</code> and capping <code>S_max</code> at <code>2.24×</code> instead of <code>5.00×</code>.</li>
+              <li><em>Edge Case D (Hand-Verified Test Cases):</em> Click <strong>Test Case 1</strong>, <strong>Test Case 2</strong>, and <strong>Test Case 3</strong> and verify the substituted formulas match manual calculations.</li>
+            </ul>
+          </li>
+          <li>
+            <strong>Interpret the Interactive Canvas Charts:</strong>
+            <ul>
+              <li><strong>Speedup vs. Number of Instructions (n):</strong> Shows how fill/drain overhead hurts small <em>n</em>, and how <em>S(n)</em> asymptotically approaches the dashed horizontal ceiling <em>T<sub>seq</sub> / T<sub>clk</sub></em>.</li>
+              <li><strong>Speedup vs. Number of Pipeline Stages (k):</strong> Compares an ideal zero-latch pipeline (blue curve, rising toward <em>n</em>) against a realistic pipeline with your current <em>t<sub>latch</sub></em> (rose curve). Notice that when <em>t<sub>latch</sub> &gt; 0</em>, adding too many stages eventually <em>reduces</em> speedup because latch overhead dominates the clock period!</li>
+            </ul>
+          </li>
+        </ol>
+      </div>
+    </section>
+
+    <!-- TAB 3: PRE-TEST -->
+    <section id="tab-pretest" class="tab-panel">
+      <div class="card">
+        <div class="quiz-header-bar">
+          <div>
+            <h2 class="card-title">Pre-Test: Foundational Pipelining Concepts</h2>
+            <p style="font-size:0.86rem;color:var(--text-muted);margin-top:4px;">Test your understanding before running the simulator.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span id="pretest-score-badge" class="badge badge-slate">Not Graded</span>
+            <button class="btn btn-primary btn-sm" id="pretest-submit">Submit Pre-Test</button>
+            <button class="btn btn-sm" id="pretest-reset">Reset</button>
+          </div>
+        </div>
+        <div id="pretest-container"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: SIMULATION -->
+    <section id="tab-simulation" class="tab-panel active">
+      <div class="sim-top-grid">
+        <!-- LEFT COLUMN: INPUTS & PRESETS -->
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title">Parameters &amp; Presets</h2>
+            <span class="badge badge-blue">k = 5 Stages</span>
+          </div>
+
+          <div style="font-size:0.78rem;font-weight:700;color:var(--text-light);text-transform:uppercase;margin-bottom:6px;">
+            One-Click Presets &amp; Test Cases
+          </div>
+          <div class="preset-group" id="preset-buttons">
+            <button class="btn btn-preset active-preset" data-preset="balanced_ideal">Balanced Ideal</button>
+            <button class="btn btn-preset" data-preset="balanced_latch">Balanced + Latch</button>
+            <button class="btn btn-preset" data-preset="unbalanced">Unbalanced Bottleneck</button>
+            <button class="btn btn-preset" data-preset="tc1">Test Case 1 (n=5)</button>
+            <button class="btn btn-preset" data-preset="tc2">Test Case 2 (P&amp;H)</button>
+            <button class="btn btn-preset" data-preset="tc3">Test Case 3 (Heavy Latch)</button>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-row">
+              <label for="num-n">Number of Instructions (n)</label>
+              <span style="font-size:0.75rem;color:var(--text-light);">1 – 30</span>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-n" min="1" max="30" step="1" value="8" />
+              <input type="number" id="num-n" min="1" max="30" step="1" value="8" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-row">
+              <label for="num-latch">Latch Overhead (t<sub>latch</sub>, ns)</label>
+              <span style="font-size:0.75rem;color:var(--text-light);">0 – 10 ns</span>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-latch" min="0" max="10" step="0.5" value="0" />
+              <input type="number" id="num-latch" min="0" max="10" step="0.5" value="0" />
+            </div>
+          </div>
+
+          <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+          <div style="font-size:0.78rem;font-weight:700;color:var(--text-light);text-transform:uppercase;margin-bottom:10px;">
+            Individual Stage Delays (ns)
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-row">
+              <label for="num-if"><span class="stage-dot" style="background:var(--if-color);"></span>t<sub>IF</sub> (Fetch)</label>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-if" min="1" max="25" step="0.5" value="4" />
+              <input type="number" id="num-if" min="1" max="25" step="0.5" value="4" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-row">
+              <label for="num-id"><span class="stage-dot" style="background:var(--id-color);"></span>t<sub>ID</sub> (Decode)</label>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-id" min="1" max="25" step="0.5" value="4" />
+              <input type="number" id="num-id" min="1" max="25" step="0.5" value="4" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-row">
+              <label for="num-ex"><span class="stage-dot" style="background:var(--ex-color);"></span>t<sub>EX</sub> (Execute)</label>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-ex" min="1" max="25" step="0.5" value="4" />
+              <input type="number" id="num-ex" min="1" max="25" step="0.5" value="4" />
+            </div>
+          </div>
+
+          <div class="control-row">
+            <div class="control-label-row">
+              <label for="num-mem"><span class="stage-dot" style="background:var(--mem-color);"></span>t<sub>MEM</sub> (Memory)</label>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-mem" min="1" max="25" step="0.5" value="4" />
+              <input type="number" id="num-mem" min="1" max="25" step="0.5" value="4" />
+            </div>
+          </div>
+
+          <div class="control-row" style="margin-bottom:0;">
+            <div class="control-label-row">
+              <label for="num-wb"><span class="stage-dot" style="background:var(--wb-color);"></span>t<sub>WB</sub> (Write Back)</label>
+            </div>
+            <div class="control-inputs">
+              <input type="range" id="range-wb" min="1" max="25" step="0.5" value="4" />
+              <input type="number" id="num-wb" min="1" max="25" step="0.5" value="4" />
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT COLUMN: LIVE EXECUTION & PIPELINE VIEW -->
+        <div>
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Step-by-Step Pipeline Execution</h2>
+              <div class="cycle-status">
+                <span class="badge badge-blue" id="cycle-badge">Cycle 0 / 12</span>
+                <span class="badge badge-slate" id="time-badge">0.0 ns</span>
+                <span class="badge badge-amber" id="phase-badge">Ready</span>
+              </div>
+            </div>
+
+            <div class="exec-toolbar">
+              <div class="exec-buttons">
+                <button class="btn btn-sm" id="btn-reset" title="Reset to Cycle 0">⟲ Reset</button>
+                <button class="btn btn-sm" id="btn-back" title="Previous Clock Cycle">◀ Step Back</button>
+                <button class="btn btn-primary btn-sm" id="btn-forward" title="Next Clock Cycle">Step Forward ▶</button>
+                <button class="btn btn-success btn-sm" id="btn-play" title="Auto-Play Cycles">▶ Play</button>
+                <button class="btn btn-sm" id="btn-complete" title="Jump to Final Cycle">⏭ Complete All</button>
+              </div>
+              <div style="font-size:0.8rem;color:var(--text-muted);font-family:var(--font-mono);">
+                T<sub>clk</sub> = <strong id="toolbar-tclk">4.0 ns</strong>
+              </div>
+            </div>
+
+            <!-- 5 Stages + 4 Latches -->
+            <div class="pipeline-hardware" id="pipeline-hardware"></div>
+
+            <!-- Live Narration -->
+            <div class="narration-box" id="narration-box"></div>
+          </div>
+
+          <!-- Space-Time Diagram -->
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Space-Time Diagram</h2>
+              <span style="font-size:0.8rem;color:var(--text-muted);">Hover any colored cell for exact instruction, stage, cycle &amp; time window</span>
+            </div>
+            <div class="spacetime-wrap">
+              <table class="spacetime-table" id="spacetime-table"></table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LIVE METRICS & FORMULA BREAKDOWN -->
+      <div class="card">
+        <div class="card-header">
+          <h2 class="card-title">Live Performance Metrics &amp; Substituted Formulas</h2>
+          <span class="badge badge-green" id="bottleneck-summary-badge">Balanced Stages</span>
+        </div>
+        <div class="metrics-grid" id="metrics-grid"></div>
+      </div>
+
+      <!-- INTERACTIVE CANVAS CHARTS -->
+      <div class="charts-grid">
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title">Speedup S(n) vs. Instructions (n)</h2>
+            <span class="badge badge-blue" id="chart-n-readout">Hover plot</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="canvas-speedup-n"></canvas>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#2563eb;"></span>Speedup S(n)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#dc2626;border-top:2px dashed #dc2626;height:0;"></span>Theoretical Ceiling (T<sub>seq</sub> / T<sub>clk</sub>)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#16a34a;width:10px;height:10px;border-radius:50%;"></span>Current n</span>
+          </div>
+        </div>
+
+        <div class="card" style="margin-bottom:0;">
+          <div class="card-header">
+            <h2 class="card-title">Speedup S(k) vs. Pipeline Stages (k)</h2>
+            <span class="badge badge-blue" id="chart-k-readout">Hover plot</span>
+          </div>
+          <div class="chart-box">
+            <canvas id="canvas-speedup-k"></canvas>
+          </div>
+          <div class="chart-legend">
+            <span class="legend-item"><span class="legend-swatch" style="background:#2563eb;"></span>Ideal (t<sub>latch</sub> = 0)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#e11d48;"></span>With Latch (t<sub>latch</sub> = <span id="legend-latch-val">0.0</span> ns)</span>
+            <span class="legend-item"><span class="legend-swatch" style="background:#0f172a;width:10px;height:10px;border-radius:50%;"></span>k = 5</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 5: POST-TEST -->
+    <section id="tab-posttest" class="tab-panel">
+      <div class="card">
+        <div class="quiz-header-bar">
+          <div>
+            <h2 class="card-title">Post-Test: Analytical Calculations &amp; Bottlenecks</h2>
+            <p style="font-size:0.86rem;color:var(--text-muted);margin-top:4px;">Verify your mastery of pipeline timing equations and bottleneck analysis.</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:10px;">
+            <span id="posttest-score-badge" class="badge badge-slate">Not Graded</span>
+            <button class="btn btn-primary btn-sm" id="posttest-submit">Submit Post-Test</button>
+            <button class="btn btn-sm" id="posttest-reset">Reset</button>
+          </div>
+        </div>
+        <div id="posttest-container"></div>
+      </div>
+    </section>
+  </main>
+
+  <div class="st-tooltip" id="st-tooltip"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      /* =========================================================
+         1. CONSTANTS, SAMPLE INSTRUCTIONS & PRESETS
+         ========================================================= */
+      const STAGES = [
+        { key: 'IF',  name: 'IF',  full: 'Instruction Fetch',   color: '#2563eb', bg: '#dbeafe' },
+        { key: 'ID',  name: 'ID',  full: 'Instruction Decode',  color: '#7c3aed', bg: '#ede9fe' },
+        { key: 'EX',  name: 'EX',  full: 'Execute / ALU',       color: '#d97706', bg: '#fef3c7' },
+        { key: 'MEM', name: 'MEM', full: 'Memory Access',       color: '#059669', bg: '#d1fae5' },
+        { key: 'WB',  name: 'WB',  full: 'Write Back',          color: '#e11d48', bg: '#ffe4e6' }
+      ];
+
+      const LATCH_NAMES = ['IF/ID', 'ID/EX', 'EX/MEM', 'MEM/WB'];
+
+      const SAMPLE_ASM = [
+        'LW R1, 0(R2)',
+        'ADD R3, R4, R5',
+        'SUB R6, R7, R8',
+        'AND R9, R10, R11',
+        'OR R12, R13, R14',
+        'SW R3, 4(R2)',
+        'ADDI R15, R15, 1',
+        'SLT R16, R6, R9',
+        'LW R17, 8(R2)',
+        'ADD R18, R19, R20'
+      ];
+
+      const PRESETS = {
+        balanced_ideal: { n: 8,  latch: 0,   if: 4, id: 4, ex: 4, mem: 4, wb: 4 },
+        balanced_latch: { n: 8,  latch: 1,   if: 4, id: 4, ex: 4, mem: 4, wb: 4 },
+        unbalanced:     { n: 8,  latch: 0.5, if: 3, id: 2, ex: 4, mem: 8, wb: 2 },
+        tc1:            { n: 5,  latch: 0,   if: 5, id: 5, ex: 5, mem: 5, wb: 5 },
+        tc2:            { n: 10, latch: 0,   if: 2, id: 1, ex: 2, mem: 2, wb: 1 },
+        tc3:            { n: 12, latch: 2,   if: 3, id: 3, ex: 3, mem: 3, wb: 3 }
+      };
+
+      /* =========================================================
+         2. APPLICATION STATE
+         ========================================================= */
+      const state = {
+        n: 8,
+        latch: 0,
+        delays: { IF: 4, ID: 4, EX: 4, MEM: 4, WB: 4 },
+        cycle: 0,
+        playing: false,
+        playTimer: null,
+        activePreset: 'balanced_ideal'
+      };
+
+      function getTotalCycles() {
+        return state.n + STAGES.length - 1; // n + 4
+      }
+
+      function computeMetrics() {
+        const d = state.delays;
+        const tSeq = d.IF + d.ID + d.EX + d.MEM + d.WB;
+        const maxStage = Math.max(d.IF, d.ID, d.EX, d.MEM, d.WB);
+        const tClk = maxStage + state.latch;
+        const totalCycles = getTotalCycles();
+        const tNonPipe = state.n * tSeq;
+        const tPipe = totalCycles * tClk;
+        const throughput = tPipe > 0 ? state.n / tPipe : 0; // instr / ns
+        const steadyThroughput = tClk > 0 ? 1 / tClk : 0;
+        const speedup = tPipe > 0 ? tNonPipe / tPipe : 0;
+        const maxSpeedup = tClk > 0 ? tSeq / tClk : 0;
+        const efficiency = (speedup / STAGES.length) * 100;
+        const bottlenecks = STAGES.filter(s => d[s.key] === maxStage).map(s => s.key);
+
+        return {
+          tSeq,
+          maxStage,
+          tClk,
+          totalCycles,
+          tNonPipe,
+          tPipe,
+          throughput,
+          steadyThroughput,
+          speedup,
+          maxSpeedup,
+          efficiency,
+          bottlenecks
+        };
+      }
+
+      function getInstrLabel(idx) {
+        return 'I' + idx;
+      }
+
+      function getInstrAsm(idx) {
+        return SAMPLE_ASM[(idx - 1) % SAMPLE_ASM.length];
+      }
+
+      /* =========================================================
+         3. TAB NAVIGATION
+         ========================================================= */
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      const tabPanels = document.querySelectorAll('.tab-panel');
+
+      tabButtons.forEach(btn => {
+        btn.addEventListener('click', () => {
+          const target = btn.getAttribute('data-tab');
+          tabButtons.forEach(b => {
+            const active = b === btn;
+            b.classList.toggle('active', active);
+            b.setAttribute('aria-selected', active ? 'true' : 'false');
+          });
+          tabPanels.forEach(p => {
+            p.classList.toggle('active', p.id === 'tab-' + target);
+          });
+          if (target === 'simulation') {
+            requestAnimationFrame(() => drawAllCharts());
+          }
+        });
+      });
+
+      /* =========================================================
+         4. INPUT BINDING & PRESETS
+         ========================================================= */
+      const inputPairs = [
+        { key: 'n',     range: 'range-n',     num: 'num-n',     min: 1, max: 30, isInt: true },
+        { key: 'latch', range: 'range-latch', num: 'num-latch', min: 0, max: 10, isInt: false },
+        { key: 'IF',    range: 'range-if',    num: 'num-if',    min: 1, max: 25, isInt: false, stage: true },
+        { key: 'ID',    range: 'range-id',    num: 'num-id',    min: 1, max: 25, isInt: false, stage: true },
+        { key: 'EX',    range: 'range-ex',    num: 'num-ex',    min: 1, max: 25, isInt: false, stage: true },
+        { key: 'MEM',   range: 'range-mem',   num: 'num-mem',   min: 1, max: 25, isInt: false, stage: true },
+        { key: 'WB',    range: 'range-wb',    num: 'num-wb',    min: 1, max: 25, isInt: false, stage: true }
+      ];
+
+      function syncInputsFromState() {
+        document.getElementById('range-n').value = state.n;
+        document.getElementById('num-n').value = state.n;
+        document.getElementById('range-latch').value = state.latch;
+        document.getElementById('num-latch').value = state.latch;
+        STAGES.forEach(s => {
+          const id = s.key.toLowerCase();
+          document.getElementById('range-' + id).value = state.delays[s.key];
+          document.getElementById('num-' + id).value = state.delays[s.key];
+        });
+        document.querySelectorAll('#preset-buttons .btn-preset').forEach(btn => {
+          btn.classList.toggle('active-preset', btn.getAttribute('data-preset') === state.activePreset);
+        });
+      }
+
+      inputPairs.forEach(pair => {
+        const rEl = document.getElementById(pair.range);
+        const nEl = document.getElementById(pair.num);
+
+        function applyValue(raw) {
+          let val = pair.isInt ? parseInt(raw, 10) : parseFloat(raw);
+          if (isNaN(val)) val = pair.min;
+          val = Math.max(pair.min, Math.min(pair.max, val));
+          if (pair.stage) {
+            state.delays[pair.key] = val;
+          } else {
+            state[pair.key] = val;
+          }
+          state.activePreset = '';
+          if (state.cycle > getTotalCycles()) {
+            state.cycle = getTotalCycles();
+          }
+          syncInputsFromState();
+          renderSimulation();
+        }
+
+        rEl.addEventListener('input', () => applyValue(rEl.value));
+        nEl.addEventListener('change', () => applyValue(nEl.value));
+        nEl.addEventListener('input', () => {
+          const val = parseFloat(nEl.value);
+          if (!isNaN(val) && val >= pair.min && val <= pair.max) {
+            if (pair.stage) state.delays[pair.key] = pair.isInt ? Math.round(val) : val;
+            else state[pair.key] = pair.isInt ? Math.round(val) : val;
+            rEl.value = val;
+            state.activePreset = '';
+            if (state.cycle > getTotalCycles()) state.cycle = getTotalCycles();
+            document.querySelectorAll('#preset-buttons .btn-preset').forEach(b => b.classList.remove('active-preset'));
+            renderSimulation();
+          }
+        });
+      });
+
+      document.querySelectorAll('#preset-buttons .btn-preset').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const key = btn.getAttribute('data-preset');
+          const p = PRESETS[key];
+          if (!p) return;
+          stopPlay();
+          state.n = p.n;
+          state.latch = p.latch;
+          state.delays = { IF: p.if, ID: p.id, EX: p.ex, MEM: p.mem, WB: p.wb };
+          state.cycle = 0;
+          state.activePreset = key;
+          syncInputsFromState();
+          renderSimulation();
+        });
+      });
+
+      /* =========================================================
+         5. EXECUTION CONTROLS
+         ========================================================= */
+      function stopPlay() {
+        if (state.playTimer) {
+          clearInterval(state.playTimer);
+          state.playTimer = null;
+        }
+        state.playing = false;
+        const playBtn = document.getElementById('btn-play');
+        if (playBtn) playBtn.textContent = '▶ Play';
+      }
+
+      document.getElementById('btn-reset').addEventListener('click', () => {
+        stopPlay();
+        state.cycle = 0;
+        renderSimulation();
+      });
+
+      document.getElementById('btn-back').addEventListener('click', () => {
+        stopPlay();
+        if (state.cycle > 0) {
+          state.cycle--;
+          renderSimulation();
+        }
+      });
+
+      document.getElementById('btn-forward').addEventListener('click', () => {
+        stopPlay();
+        if (state.cycle < getTotalCycles()) {
+          state.cycle++;
+          renderSimulation();
+        }
+      });
+
+      document.getElementById('btn-complete').addEventListener('click', () => {
+        stopPlay();
+        state.cycle = getTotalCycles();
+        renderSimulation();
+      });
+
+      document.getElementById('btn-play').addEventListener('click', () => {
+        if (state.playing) {
+          stopPlay();
+          return;
+        }
+        if (state.cycle >= getTotalCycles()) {
+          state.cycle = 0;
+        }
+        state.playing = true;
+        document.getElementById('btn-play').textContent = '⏸ Pause';
+        renderSimulation();
+        state.playTimer = setInterval(() => {
+          if (state.cycle < getTotalCycles()) {
+            state.cycle++;
+            renderSimulation();
+          } else {
+            stopPlay();
+          }
+        }, 650);
+      });
+
+      /* =========================================================
+         6. RENDERING: HARDWARE STAGES, LATCHES, NARRATION
+         ========================================================= */
+      function renderPipelineHardware(metrics) {
+        const container = document.getElementById('pipeline-hardware');
+        const totalCycles = metrics.totalCycles;
+        const c = state.cycle;
+
+        // Update toolbar badges
+        document.getElementById('cycle-badge').textContent = `Cycle ${c} / ${totalCycles}`;
+        document.getElementById('time-badge').textContent = `${(c * metrics.tClk).toFixed(1)} ns`;
+        document.getElementById('toolbar-tclk').textContent = `${metrics.tClk.toFixed(1)} ns`;
+
+        const phaseEl = document.getElementById('phase-badge');
+        if (c === 0) {
+          phaseEl.textContent = 'Idle (Reset)';
+          phaseEl.className = 'badge badge-slate';
+        } else if (c >= totalCycles) {
+          phaseEl.textContent = 'Complete';
+          phaseEl.className = 'badge badge-green';
+        } else if (c < 5 && c <= state.n) {
+          phaseEl.textContent = 'Filling';
+          phaseEl.className = 'badge badge-amber';
+        } else if (c > state.n) {
+          phaseEl.textContent = 'Draining';
+          phaseEl.className = 'badge badge-amber';
+        } else {
+          phaseEl.textContent = 'Steady State';
+          phaseEl.className = 'badge badge-blue';
+        }
+
+        // Update button disabled states
+        document.getElementById('btn-back').disabled = c <= 0;
+        document.getElementById('btn-forward').disabled = c >= totalCycles;
+
+        // Build 5 stages + 4 inter-stage latches
+        let html = '';
+        const activeInStage = [];
+
+        STAGES.forEach((stage, sIdx) => {
+          // In cycle c, stage sIdx (0..4) executes instruction idx = c - sIdx (if 1 <= idx <= n)
+          const instrIdx = c > 0 ? c - sIdx : -1;
+          const isOccupied = instrIdx >= 1 && instrIdx <= state.n;
+          activeInStage.push(isOccupied ? instrIdx : null);
+
+          const isBottleneck = metrics.bottlenecks.length < 5 && metrics.bottlenecks.includes(stage.key);
+          const delay = state.delays[stage.key];
+
+          html += `
+            <div class="hw-stage ${isBottleneck ? 'bottleneck' : ''}">
+              <div>
+                <div class="hw-stage-head">
+                  <span class="hw-stage-name" style="background:${stage.bg};color:${stage.color};">${stage.name}</span>
+                  <span class="hw-stage-delay">${delay.toFixed(1)} ns</span>
+                </div>
+                <div class="hw-stage-body ${isOccupied ? 'occupied' : ''}">
+                  ${isOccupied
+                    ? `<div class="instr-pill">${getInstrLabel(instrIdx)}</div>
+                       <div class="instr-asm">${getInstrAsm(instrIdx)}</div>`
+                    : `<div class="idle-text">Idle / Bubble</div>`}
+                </div>
+              </div>
+              ${isBottleneck ? `<div class="bottleneck-tag">Bottleneck (${delay.toFixed(1)} ns)</div>` : ''}
+            </div>
+          `;
+
+          // Render latch after stages 0..3
+          if (sIdx < STAGES.length - 1) {
+            const latchName = LATCH_NAMES[sIdx];
+            // At the end of cycle c, the instruction finishing stage sIdx is latched into LATCH[sIdx]
+            const latchedInstr = isOccupied ? instrIdx : null;
+            html += `
+              <div class="hw-latch" title="Pipeline Register ${latchName} (overhead ${state.latch.toFixed(1)} ns)">
+                <div class="latch-title">${latchName}</div>
+                <div class="latch-val">${latchedInstr ? getInstrLabel(latchedInstr) : '—'}</div>
+                <div class="latch-sub">${state.latch > 0 ? '+' + state.latch.toFixed(1) + 'ns' : '0ns'}</div>
+              </div>
+            `;
+          }
+        });
+
+        container.innerHTML = html;
+        renderNarration(c, activeInStage, metrics);
+      }
+
+      function renderNarration(c, activeInStage, metrics) {
+        const box = document.getElementById('narration-box');
+        const bnList = metrics.bottlenecks.join(', ');
+        if (c === 0) {
+          box.innerHTML = `<strong>Cycle 0 (Ready):</strong> All 5 pipeline stages and inter-stage latches are empty. The slowest stage${metrics.bottlenecks.length > 1 ? 's' : ''} (<strong>${bnList}</strong> at ${metrics.maxStage.toFixed(1)} ns) plus latch overhead (${state.latch.toFixed(1)} ns) sets the global clock period to <strong>${metrics.tClk.toFixed(1)} ns</strong>. Click <strong>Step Forward</strong> or <strong>Play</strong> to begin.`;
+          return;
+        }
+
+        const parts = [];
+        STAGES.forEach((s, idx) => {
+          const iNum = activeInStage[idx];
+          if (iNum !== null) {
+            parts.push(`<strong>${s.key}</strong> executes <code>${getInstrLabel(iNum)}</code> (${getInstrAsm(iNum)})`);
+          }
+        });
+
+        const tStart = ((c - 1) * metrics.tClk).toFixed(1);
+        const tEnd = (c * metrics.tClk).toFixed(1);
+        const finishedInstr = activeInStage[4];
+        let tail = '';
+        if (finishedInstr !== null) {
+          tail = ` <strong>${getInstrLabel(finishedInstr)}</strong> completes Write Back (WB) and retires at ${tEnd} ns.`;
+        } else if (c < 5 && c <= state.n) {
+          tail = ` Pipeline is filling (${5 - c} stage${5 - c > 1 ? 's' : ''} still idle).`;
+        } else if (c > state.n) {
+          tail = ` No new instructions remain; pipeline is draining.`;
+        }
+
+        box.innerHTML = `<strong>Cycle ${c} [${tStart} – ${tEnd} ns]:</strong> ${parts.join('; ')}.${tail}`;
+      }
+
+      /* =========================================================
+         7. RENDERING: SPACE-TIME DIAGRAM & TOOLTIPS
+         ========================================================= */
+      function renderSpaceTime(metrics) {
+        const table = document.getElementById('spacetime-table');
+        const totalCycles = metrics.totalCycles;
+        const c = state.cycle;
+
+        let html = '<thead><tr><th class="sticky-col">Instruction</th>';
+        for (let cyc = 1; cyc <= totalCycles; cyc++) {
+          html += `<th class="${cyc === c ? 'current-col' : ''}">C${cyc}</th>`;
+        }
+        html += '</tr></thead><tbody>';
+
+        for (let i = 1; i <= state.n; i++) {
+          html += `<tr><td class="sticky-col" title="${getInstrAsm(i)}">${getInstrLabel(i)} <span style="font-weight:400;color:#64748b;font-size:0.7rem;">${getInstrAsm(i).split(' ')[0]}</span></td>`;
+          for (let cyc = 1; cyc <= totalCycles; cyc++) {
+            const stageIdx = cyc - i; // 0..4
+            if (stageIdx >= 0 && stageIdx < STAGES.length) {
+              const st = STAGES[stageIdx];
+              const cls = ['st-cell', 'st-' + st.key];
+              if (c === 0 || cyc > c) cls.push('future');
+              if (cyc === c) cls.push('current');
+              html += `<td class="${cls.join(' ')}" data-instr="${i}" data-stage="${stageIdx}" data-cycle="${cyc}">${st.key}</td>`;
+            } else {
+              html += `<td></td>`;
+            }
+          }
+          html += '</tr>';
+        }
+        html += '</tbody>';
+        table.innerHTML = html;
+
+        // Attach hover tooltip listeners
+        const tooltip = document.getElementById('st-tooltip');
+        table.querySelectorAll('.st-cell').forEach(cell => {
+          cell.addEventListener('mouseenter', (e) => {
+            const i = parseInt(cell.getAttribute('data-instr'), 10);
+            const sIdx = parseInt(cell.getAttribute('data-stage'), 10);
+            const cyc = parseInt(cell.getAttribute('data-cycle'), 10);
+            const st = STAGES[sIdx];
+            const tStart = ((cyc - 1) * metrics.tClk).toFixed(1);
+            const tEnd = (cyc * metrics.tClk).toFixed(1);
+            const stageDelay = state.delays[st.key].toFixed(1);
+
+            tooltip.innerHTML = `
+              <div style="font-weight:700;color:#93c5fd;margin-bottom:3px;">${getInstrLabel(i)} — ${getInstrAsm(i)}</div>
+              <div><strong>Stage:</strong> ${st.key} (${st.full})</div>
+              <div><strong>Clock Cycle:</strong> Cycle ${cyc} of ${metrics.totalCycles}</div>
+              <div><strong>Time Window:</strong> ${tStart} ns – ${tEnd} ns</div>
+              <div><strong>Stage Delay:</strong> ${stageDelay} ns (T<sub>clk</sub> = ${metrics.tClk.toFixed(1)} ns)</div>
+            `;
+            tooltip.style.display = 'block';
+            positionTooltip(e, tooltip);
+          });
+          cell.addEventListener('mousemove', (e) => positionTooltip(e, tooltip));
+          cell.addEventListener('mouseleave', () => {
+            tooltip.style.display = 'none';
+          });
+        });
+      }
+
+      function positionTooltip(e, tooltip) {
+        const pad = 14;
+        let x = e.clientX + pad;
+        let y = e.clientY + pad;
+        const rect = tooltip.getBoundingClientRect();
+        if (x + rect.width > window.innerWidth - 10) x = e.clientX - rect.width - pad;
+        if (y + rect.height > window.innerHeight - 10) y = e.clientY - rect.height - pad;
+        tooltip.style.left = x + 'px';
+        tooltip.style.top = y + 'px';
+      }
+
+      /* =========================================================
+         8. RENDERING: METRICS & SUBSTITUTED FORMULAS
+         ========================================================= */
+      function renderMetrics(metrics) {
+        const bnBadge = document.getElementById('bottleneck-summary-badge');
+        if (metrics.bottlenecks.length === 5) {
+          bnBadge.textContent = 'All Stages Balanced';
+          bnBadge.className = 'badge badge-green';
+        } else {
+          bnBadge.textContent = `Bottleneck: ${metrics.bottlenecks.join(', ')} (${metrics.maxStage.toFixed(1)} ns)`;
+          bnBadge.className = 'badge badge-red';
+        }
+
+        const d = state.delays;
+        const cards = [
+          {
+            name: 'Clock Period (T_clk)',
+            val: `${metrics.tClk.toFixed(2)} ns`,
+            sub: `max(${d.IF}, ${d.ID}, ${d.EX}, ${d.MEM}, ${d.WB}) + ${state.latch} = ${metrics.maxStage} + ${state.latch}`
+          },
+          {
+            name: 'Pipelined Time (T_pipe)',
+            val: `${metrics.tPipe.toFixed(2)} ns`,
+            sub: `(${state.n} + 5 − 1) × ${metrics.tClk.toFixed(2)} = ${metrics.totalCycles} × ${metrics.tClk.toFixed(2)}`
+          },
+          {
+            name: 'Non-Pipelined Time (T_non_pipe)',
+            val: `${metrics.tNonPipe.toFixed(2)} ns`,
+            sub: `${state.n} × (${d.IF}+${d.ID}+${d.EX}+${d.MEM}+${d.WB}) = ${state.n} × ${metrics.tSeq.toFixed(1)}`
+          },
+          {
+            name: 'Throughput',
+            val: `${metrics.throughput.toFixed(4)} instr/ns`,
+            sub: `${state.n} / ${metrics.tPipe.toFixed(2)} ns (${(metrics.throughput * 1000).toFixed(1)} MIPS)`
+          },
+          {
+            name: 'Speedup S(n)',
+            val: `${metrics.speedup.toFixed(3)}×`,
+            sub: `${metrics.tNonPipe.toFixed(1)} / ${metrics.tPipe.toFixed(2)} (Ceiling: ${metrics.maxSpeedup.toFixed(2)}×)`
+          },
+          {
+            name: 'Efficiency (η)',
+            val: `${metrics.efficiency.toFixed(1)}%`,
+            sub: `(${metrics.speedup.toFixed(3)} / 5) × 100%`
+          }
+        ];
+
+        const grid = document.getElementById('metrics-grid');
+        grid.innerHTML = cards.map(c => `
+          <div class="metric-card">
+            <div class="metric-name">${c.name}</div>
+            <div class="metric-value">${c.val}</div>
+            <div class="metric-sub">${c.sub}</div>
+          </div>
+        `).join('');
+      }
+
+      /* =========================================================
+         9. HTML5 CANVAS PLOTS (NO EXTERNAL LIBRARIES)
+         ========================================================= */
+      function setupCanvas(canvas) {
+        const parent = canvas.parentElement;
+        const w = parent.clientWidth || 400;
+        const h = parent.clientHeight || 280;
+        const dpr = window.devicePixelRatio || 1;
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      let chartNMeta = null;
+      let chartKMeta = null;
+
+      function drawSpeedupVsN(metrics) {
+        const canvas = document.getElementById('canvas-speedup-n');
+        const { ctx, w, h } = setupCanvas(canvas);
+        ctx.clearRect(0, 0, w, h);
+
+        const pad = { top: 20, right: 20, bottom: 38, left: 48 };
+        const plotW = Math.max(60, w - pad.left - pad.right);
+        const plotH = Math.max(60, h - pad.top - pad.bottom);
+
+        const maxN = Math.max(35, state.n + 5);
+        const yMax = Math.max(5.5, Math.ceil(metrics.maxSpeedup * 1.15));
+
+        const xOf = (nVal) => pad.left + ((nVal - 1) / (maxN - 1)) * plotW;
+        const yOf = (sVal) => pad.top + plotH - (sVal / yMax) * plotH;
+
+        // Gridlines
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#64748b';
+
+        for (let yTick = 0; yTick <= Math.floor(yMax); yTick += 1) {
+          const y = yOf(yTick);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(yTick + '×', pad.left - 7, y);
+        }
+
+        const xStep = maxN <= 40 ? 5 : 10;
+        for (let xTick = 1; xTick <= maxN; xTick += (xTick === 1 ? xStep - 1 : xStep)) {
+          const x = xOf(xTick);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, pad.top + plotH);
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(String(xTick), x, pad.top + plotH + 7);
+        }
+
+        // Axes
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top);
+        ctx.lineTo(pad.left, pad.top + plotH);
+        ctx.lineTo(pad.left + plotW, pad.top + plotH);
+        ctx.stroke();
+
+        // Axis labels
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Number of Instructions (n)', pad.left + plotW / 2, h - 10);
+
+        ctx.save();
+        ctx.translate(14, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('Speedup S(n)', 0, 0);
+        ctx.restore();
+
+        // Theoretical ceiling dashed line
+        const yCeil = yOf(metrics.maxSpeedup);
+        ctx.save();
+        ctx.strokeStyle = '#dc2626';
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        ctx.moveTo(pad.left, yCeil);
+        ctx.lineTo(pad.left + plotW, yCeil);
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.fillStyle = '#dc2626';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'bottom';
+        ctx.font = 'bold 11px monospace';
+        ctx.fillText(`Ceiling: ${metrics.maxSpeedup.toFixed(2)}×`, pad.left + plotW - 4, yCeil - 4);
+
+        // S(n) curve
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        for (let nVal = 1; nVal <= maxN; nVal++) {
+          const sVal = (nVal * metrics.tSeq) / ((nVal + 4) * metrics.tClk);
+          const x = xOf(nVal);
+          const y = yOf(sVal);
+          if (nVal === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Current n point
+        const curX = xOf(state.n);
+        const curY = yOf(metrics.speedup);
+        ctx.fillStyle = '#16a34a';
+        ctx.beginPath();
+        ctx.arc(curX, curY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        ctx.fillStyle = '#15803d';
+        ctx.font = 'bold 11px monospace';
+        ctx.textAlign = curX > pad.left + plotW * 0.7 ? 'right' : 'left';
+        ctx.textBaseline = 'top';
+        ctx.fillText(`n=${state.n}: ${metrics.speedup.toFixed(2)}×`, curX + (curX > pad.left + plotW * 0.7 ? -8 : 8), curY + 6);
+
+        chartNMeta = { pad, plotW, plotH, maxN, yMax, metrics };
+      }
+
+      function drawSpeedupVsK(metrics) {
+        const canvas = document.getElementById('canvas-speedup-k');
+        const { ctx, w, h } = setupCanvas(canvas);
+        ctx.clearRect(0, 0, w, h);
+
+        document.getElementById('legend-latch-val').textContent = state.latch.toFixed(1);
+
+        const pad = { top: 20, right: 20, bottom: 38, left: 48 };
+        const plotW = Math.max(60, w - pad.left - pad.right);
+        const plotH = Math.max(60, h - pad.top - pad.bottom);
+
+        const maxK = 16;
+        const calcIdealK = (k) => (state.n * k) / (state.n + k - 1);
+        const calcLatchK = (k) => (state.n * metrics.tSeq) / ((state.n + k - 1) * (metrics.tSeq / k + state.latch));
+
+        let maxS = 1;
+        for (let k = 1; k <= maxK; k++) {
+          maxS = Math.max(maxS, calcIdealK(k), calcLatchK(k));
+        }
+        const yMax = Math.max(5, Math.ceil(maxS * 1.15));
+
+        const xOf = (kVal) => pad.left + ((kVal - 1) / (maxK - 1)) * plotW;
+        const yOf = (sVal) => pad.top + plotH - (sVal / yMax) * plotH;
+
+        // Gridlines
+        ctx.strokeStyle = '#e2e8f0';
+        ctx.lineWidth = 1;
+        ctx.font = '11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.fillStyle = '#64748b';
+
+        const yStep = yMax > 10 ? 2 : 1;
+        for (let yTick = 0; yTick <= Math.floor(yMax); yTick += yStep) {
+          const y = yOf(yTick);
+          ctx.beginPath();
+          ctx.moveTo(pad.left, y);
+          ctx.lineTo(pad.left + plotW, y);
+          ctx.stroke();
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(yTick + '×', pad.left - 7, y);
+        }
+
+        for (let kTick = 1; kTick <= maxK; kTick += (kTick === 1 ? 1 : 2)) {
+          const x = xOf(kTick);
+          ctx.beginPath();
+          ctx.moveTo(x, pad.top);
+          ctx.lineTo(x, pad.top + plotH);
+          ctx.stroke();
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'top';
+          ctx.fillText(String(kTick), x, pad.top + plotH + 7);
+        }
+
+        // Axes
+        ctx.strokeStyle = '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(pad.left, pad.top);
+        ctx.lineTo(pad.left, pad.top + plotH);
+        ctx.lineTo(pad.left + plotW, pad.top + plotH);
+        ctx.stroke();
+
+        // Axis labels
+        ctx.fillStyle = '#334155';
+        ctx.font = 'bold 11px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('Number of Pipeline Stages (k)', pad.left + plotW / 2, h - 10);
+
+        ctx.save();
+        ctx.translate(14, pad.top + plotH / 2);
+        ctx.rotate(-Math.PI / 2);
+        ctx.fillText('Speedup S(k)', 0, 0);
+        ctx.restore();
+
+        // Ideal curve
+        ctx.strokeStyle = '#2563eb';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let k = 1; k <= maxK; k++) {
+          const x = xOf(k), y = yOf(calcIdealK(k));
+          if (k === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // With Latch curve
+        ctx.strokeStyle = '#e11d48';
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        for (let k = 1; k <= maxK; k++) {
+          const x = xOf(k), y = yOf(calcLatchK(k));
+          if (k === 1) ctx.moveTo(x, y);
+          else ctx.lineTo(x, y);
+        }
+        ctx.stroke();
+
+        // Highlight k = 5
+        const k5X = xOf(5);
+        const k5IdealY = yOf(calcIdealK(5));
+        const k5LatchY = yOf(calcLatchK(5));
+
+        [k5IdealY, k5LatchY].forEach(y => {
+          ctx.fillStyle = '#0f172a';
+          ctx.beginPath();
+          ctx.arc(k5X, y, 4.5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffffff';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+
+        chartKMeta = { pad, plotW, plotH, maxK, yMax, calcIdealK, calcLatchK };
+      }
+
+      function drawAllCharts() {
+        const metrics = computeMetrics();
+        drawSpeedupVsN(metrics);
+        drawSpeedupVsK(metrics);
+      }
+
+      // Hover readouts for Canvas charts
+      document.getElementById('canvas-speedup-n').addEventListener('mousemove', (e) => {
+        if (!chartNMeta) return;
+        const rect = e.target.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const { pad, plotW, maxN, metrics } = chartNMeta;
+        const rel = (mx - pad.left) / plotW;
+        const nVal = Math.max(1, Math.min(maxN, Math.round(1 + rel * (maxN - 1))));
+        const sVal = (nVal * metrics.tSeq) / ((nVal + 4) * metrics.tClk);
+        document.getElementById('chart-n-readout').textContent = `n = ${nVal} → S = ${sVal.toFixed(2)}×`;
+      });
+
+      document.getElementById('canvas-speedup-n').addEventListener('mouseleave', () => {
+        document.getElementById('chart-n-readout').textContent = 'Hover plot';
+      });
+
+      document.getElementById('canvas-speedup-k').addEventListener('mousemove', (e) => {
+        if (!chartKMeta) return;
+        const rect = e.target.getBoundingClientRect();
+        const mx = e.clientX - rect.left;
+        const { pad, plotW, maxK, calcIdealK, calcLatchK } = chartKMeta;
+        const rel = (mx - pad.left) / plotW;
+        const kVal = Math.max(1, Math.min(maxK, Math.round(1 + rel * (maxK - 1))));
+        document.getElementById('chart-k-readout').textContent =
+          `k=${kVal}: Ideal ${calcIdealK(kVal).toFixed(2)}× | Latch ${calcLatchK(kVal).toFixed(2)}×`;
+      });
+
+      document.getElementById('canvas-speedup-k').addEventListener('mouseleave', () => {
+        document.getElementById('chart-k-readout').textContent = 'Hover plot';
+      });
+
+      window.addEventListener('resize', () => {
+        if (document.getElementById('tab-simulation').classList.contains('active')) {
+          drawAllCharts();
+        }
+      });
+
+      /* =========================================================
+         10. MASTER SIMULATION RENDER
+         ========================================================= */
+      function renderSimulation() {
+        const metrics = computeMetrics();
+        renderPipelineHardware(metrics);
+        renderSpaceTime(metrics);
+        renderMetrics(metrics);
+        if (document.getElementById('tab-simulation').classList.contains('active')) {
+          drawSpeedupVsN(metrics);
+          drawSpeedupVsK(metrics);
+        }
+      }
+
+      /* =========================================================
+         11. PRE-TEST & POST-TEST QUIZZES
+         ========================================================= */
+      const PRETEST_QUESTIONS = [
+        {
+          q: 'In Patterson & Hennessy’s classic 5-stage RISC pipeline, what is the correct order of stages?',
+          options: [
+            'IF → EX → ID → MEM → WB',
+            'IF → ID → EX → MEM → WB',
+            'ID → IF → EX → WB → MEM',
+            'IF → ID → MEM → EX → WB'
+          ],
+          answer: 1,
+          explanation: 'Every instruction is Fetched (IF), Decoded/Register-read (ID), Executed in the ALU (EX), accesses Data Memory if needed (MEM), and Writes Back its result (WB).'
+        },
+        {
+          q: 'Why are inter-stage pipeline latches (IF/ID, ID/EX, EX/MEM, MEM/WB) required?',
+          options: [
+            'To increase the clock frequency beyond physical limits',
+            'To hold each stage’s outputs steady at the clock edge so 5 instructions don’t interfere with each other',
+            'To store the entire program binary inside the ALU',
+            'To eliminate the Write Back (WB) stage'
+          ],
+          answer: 1,
+          explanation: 'Pipeline registers isolate adjacent combinational stages so five different instructions can safely occupy the five stages simultaneously.'
+        },
+        {
+          q: 'In a synchronous 5-stage pipeline, what determines the minimum clock period (T_clk)?',
+          options: [
+            'The average of all five stage delays',
+            'The fastest stage delay plus latch overhead',
+            'The slowest (bottleneck) stage delay plus latch overhead',
+            'The sum of all five stage delays'
+          ],
+          answer: 2,
+          explanation: 'All stages share a single global clock, so every cycle must be long enough for the slowest stage to finish and latch its output: T_clk = max(t_i) + t_latch.'
+        },
+        {
+          q: 'How many total clock cycles are required to complete n = 10 independent instructions in a 5-stage pipeline?',
+          options: [
+            '10 cycles',
+            '14 cycles',
+            '15 cycles',
+            '50 cycles'
+          ],
+          answer: 1,
+          explanation: 'Total cycles = n + k − 1 = 10 + 5 − 1 = 14 cycles (10 cycles to enter all instructions plus 4 drain cycles).'
+        },
+        {
+          q: 'Under ideal conditions (balanced stages, zero latch overhead), what is the theoretical maximum speedup of a 5-stage pipeline as n → ∞?',
+          options: [
+            '1×',
+            '4×',
+            '5×',
+            'Unlimited (∞)'
+          ],
+          answer: 2,
+          explanation: 'As n grows very large, fill/drain overhead becomes negligible, and speedup approaches k = 5×.'
+        }
+      ];
+
+      const POSTTEST_QUESTIONS = [
+        {
+          q: 'A 5-stage pipeline has stage delays IF=3 ns, ID=2 ns, EX=4 ns, MEM=8 ns, WB=2 ns, and latch overhead t_latch = 0.5 ns. What is the clock period T_clk?',
+          options: [
+            '4.3 ns',
+            '8.0 ns',
+            '8.5 ns',
+            '19.5 ns'
+          ],
+          answer: 2,
+          explanation: 'The bottleneck stage is MEM (8 ns). Adding latch overhead gives T_clk = 8.0 + 0.5 = 8.5 ns.'
+        },
+        {
+          q: 'Using the same delays (T_seq = 19 ns, T_clk = 8.5 ns), what is the total pipelined time T_pipe to execute n = 8 instructions?',
+          options: [
+            '68.0 ns',
+            '102.0 ns',
+            '152.0 ns',
+            '96.0 ns'
+          ],
+          answer: 1,
+          explanation: 'Total cycles = n + 4 = 12 cycles. T_pipe = 12 × 8.5 ns = 102.0 ns (compared to T_non_pipe = 8 × 19 = 152.0 ns).'
+        },
+        {
+          q: 'For a balanced 5-stage pipeline with 4 ns per stage (T_seq = 20 ns) and t_latch = 1 ns, what is the theoretical speedup ceiling as n → ∞?',
+          options: [
+            '5.00×',
+            '4.00×',
+            '3.33×',
+            '2.50×'
+          ],
+          answer: 1,
+          explanation: 'T_clk = 4 + 1 = 5 ns. Therefore S_max = T_seq / T_clk = 20 / 5 = 4.00×. Latch overhead reduces the ceiling below 5×.'
+        },
+        {
+          q: 'What happens in the Speedup vs. Stages (k) chart when t_latch > 0 and you keep splitting a fixed T_seq into more and more stages (e.g., k = 16)?',
+          options: [
+            'Speedup continues to increase linearly forever',
+            'Speedup reaches a peak and then declines as latch overhead dominates T_clk',
+            'Speedup drops immediately to 0 at k = 6',
+            'Latch overhead cancels out for large k'
+          ],
+          answer: 1,
+          explanation: 'As k increases, T_seq / k shrinks while t_latch stays constant, so t_latch becomes a larger fraction of T_clk and pipeline fill/drain (k − 1) grows, causing speedup to peak and then fall.'
+        },
+        {
+          q: 'In Test Case 1 (n = 5, all stages 5 ns, t_latch = 0 ns), T_non_pipe = 125 ns and T_pipe = 45 ns. What is the pipeline efficiency η?',
+          options: [
+            '100.0%',
+            '75.0%',
+            '55.6%',
+            '36.0%'
+          ],
+          answer: 2,
+          explanation: 'Speedup S(5) = 125 / 45 = 2.778×. Efficiency η = (2.778 / 5) × 100% = 55.6%.'
+        }
+      ];
+
+      function buildQuiz(containerId, submitId, resetId, badgeId, questions, prefix) {
+        const container = document.getElementById(containerId);
+        const submitBtn = document.getElementById(submitId);
+        const resetBtn = document.getElementById(resetId);
+        const badge = document.getElementById(badgeId);
+
+        function renderQuestions() {
+          container.innerHTML = questions.map((item, idx) => `
+            <div class="quiz-q" data-q="${idx}">
+              <div class="quiz-q-title">Q${idx + 1}. ${item.q}</div>
+              <div class="quiz-options">
+                ${item.options.map((opt, oIdx) => `
+                  <label class="quiz-option" data-opt="${oIdx}">
+                    <input type="radio" name="${prefix}-q${idx}" value="${oIdx}" />
+                    <span>${opt}</span>
+                  </label>
+                `).join('')}
+              </div>
+              <div class="quiz-explanation" id="${prefix}-exp-${idx}"></div>
+            </div>
+          `).join('');
+          badge.textContent = 'Not Graded';
+          badge.className = 'badge badge-slate';
+        }
+
+        submitBtn.addEventListener('click', () => {
+          let score = 0;
+          questions.forEach((item, idx) => {
+            const qEl = container.querySelector(`.quiz-q[data-q="${idx}"]`);
+            const checked = qEl.querySelector(`input[name="${prefix}-q${idx}"]:checked`);
+            const selected = checked ? parseInt(checked.value, 10) : -1;
+            const expEl = document.getElementById(`${prefix}-exp-${idx}`);
+
+            qEl.querySelectorAll('.quiz-option').forEach(optEl => {
+              optEl.classList.remove('correct-opt', 'wrong-opt');
+              const oIdx = parseInt(optEl.getAttribute('data-opt'), 10);
+              if (oIdx === item.answer) {
+                optEl.classList.add('correct-opt');
+              } else if (oIdx === selected && selected !== item.answer) {
+                optEl.classList.add('wrong-opt');
+              }
+            });
+
+            if (selected === item.answer) {
+              score++;
+              expEl.className = 'quiz-explanation show exp-correct';
+              expEl.innerHTML = `<strong>Correct!</strong> ${item.explanation}`;
+            } else {
+              expEl.className = 'quiz-explanation show exp-wrong';
+              expEl.innerHTML = `<strong>${selected === -1 ? 'Unanswered.' : 'Incorrect.'}</strong> ${item.explanation}`;
+            }
+          });
+
+          const pct = Math.round((score / questions.length) * 100);
+          badge.textContent = `Score: ${score} / ${questions.length} (${pct}%)`;
+          badge.className = score >= 4 ? 'badge badge-green' : score >= 3 ? 'badge badge-amber' : 'badge badge-red';
+        });
+
+        resetBtn.addEventListener('click', renderQuestions);
+        renderQuestions();
+      }
+
+      buildQuiz('pretest-container', 'pretest-submit', 'pretest-reset', 'pretest-score-badge', PRETEST_QUESTIONS, 'pre');
+      buildQuiz('posttest-container', 'posttest-submit', 'posttest-reset', 'posttest-score-badge', POSTTEST_QUESTIONS, 'post');
+
+      /* =========================================================
+         12. INITIALIZE
+         ========================================================= */
+      syncInputsFromState();
+      renderSimulation();
+    })();
+  </script>
+</body>
+</html>
